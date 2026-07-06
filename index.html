@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Luna · Cycle Tracker</title>
+<meta name="description" content="A private, gentle period & cycle tracker. All data stays on your device.">
+<meta name="theme-color" content="#FFF6F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#221A1D" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Luna">
+</head>
+<body>
+<!--APP-START-->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --bg:#FFF6F2; --card:#FFFFFF; --ink:#46333A; --muted:#A08A90;
+    --rose:#E26D7E; --rose-deep:#C9556B; --rose-soft:#FBDDE0; --rose-faint:#FDEEEE;
+    --peach:#F6B99F; --teal:#5FA893; --teal-soft:#DDF0E9;
+    --line:#F3E3DE; --shadow:0 6px 24px rgba(190,120,130,.13);
+    --late:#D98E32; --late-soft:#FBEEDC;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#221A1D; --card:#2C2226; --ink:#F3E4E4; --muted:#A98F96;
+      --rose:#E98A97; --rose-deep:#F0A5B0; --rose-soft:#4A3138; --rose-faint:#382A2E;
+      --peach:#C98F76; --teal:#7FBFA9; --teal-soft:#28393A;
+      --line:#3B2D32; --shadow:0 6px 24px rgba(0,0,0,.35);
+      --late:#E5A75C; --late-soft:#43362A;
+    }
+  }
+  html { font-size:16px; }
+  body {
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background:var(--bg); color:var(--ink);
+    min-height:100vh; overscroll-behavior-y:none;
+  }
+  #app { max-width:480px; margin:0 auto; padding:16px 16px calc(88px + env(safe-area-inset-bottom)); }
+
+  header.top { display:flex; align-items:center; justify-content:space-between; padding:8px 4px 16px; }
+  header.top h1 { font-size:1.35rem; font-weight:700; letter-spacing:.2px; }
+  header.top h1 span { color:var(--rose); }
+  .today-chip { font-size:.8rem; color:var(--muted); background:var(--card); border:1px solid var(--line); padding:6px 12px; border-radius:99px; }
+
+  .card { background:var(--card); border-radius:22px; padding:20px; box-shadow:var(--shadow); margin-bottom:16px; }
+  .card h3 { font-size:.85rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:12px; font-weight:600; }
+
+  /* ---- Home ring ---- */
+  .ring-wrap { display:flex; flex-direction:column; align-items:center; padding:10px 0 4px; }
+  .ring { position:relative; width:210px; height:210px; }
+  .ring svg { transform:rotate(-90deg); }
+  .ring .center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .ring .center .day-num { font-size:2.6rem; font-weight:800; line-height:1; }
+  .ring .center .day-label { font-size:.85rem; color:var(--muted); margin-top:4px; }
+  .phase-pill { margin-top:16px; padding:7px 16px; border-radius:99px; font-size:.85rem; font-weight:600; }
+  .phase-period { background:var(--rose-soft); color:var(--rose-deep); }
+  .phase-fertile { background:var(--teal-soft); color:var(--teal); }
+  .phase-calm { background:var(--rose-faint); color:var(--muted); }
+  .phase-late { background:var(--late-soft); color:var(--late); }
+  .forecast { margin-top:12px; font-size:1.02rem; text-align:center; line-height:1.45; }
+  .forecast b { color:var(--rose); }
+
+  .btn { display:block; width:100%; border:none; cursor:pointer; font-family:inherit;
+    font-size:1rem; font-weight:600; padding:15px; border-radius:16px; margin-top:10px; transition:transform .06s; }
+  .btn:active { transform:scale(.98); }
+  .btn-primary { background:var(--rose); color:#fff; }
+  .btn-soft { background:var(--rose-faint); color:var(--rose-deep); }
+  .btn-ghost { background:transparent; color:var(--muted); border:1.5px dashed var(--line); }
+
+  .week-strip { display:flex; justify-content:space-between; margin-top:6px; }
+  .week-strip .wday { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:.72rem; color:var(--muted); width:13%; }
+  .week-strip .dot { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:.82rem; font-weight:600; color:var(--ink); background:var(--bg); }
+  .week-strip .dot.p { background:var(--rose); color:#fff; }
+  .week-strip .dot.pp { border:2px dashed var(--rose); color:var(--rose); background:transparent; }
+  .week-strip .dot.f { background:var(--teal-soft); color:var(--teal); }
+  .week-strip .dot.t { outline:2.5px solid var(--peach); outline-offset:2px; }
+
+  /* ---- Calendar ---- */
+  .cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .cal-head .month { font-size:1.1rem; font-weight:700; }
+  .cal-nav { background:var(--rose-faint); border:none; color:var(--rose-deep); width:38px; height:38px; border-radius:12px; font-size:1.1rem; cursor:pointer; }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal-grid .dow { text-align:center; font-size:.7rem; color:var(--muted); padding:6px 0; font-weight:600; }
+  .cal-cell { aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    border-radius:14px; font-size:.88rem; cursor:pointer; position:relative; border:2px solid transparent; background:transparent; font-family:inherit; color:var(--ink); }
+  .cal-cell:disabled { opacity:0; pointer-events:none; }
+  .cal-cell.period { background:var(--rose); color:#fff; font-weight:700; }
+  .cal-cell.predicted { border:2px dashed var(--rose); color:var(--rose); font-weight:600; }
+  .cal-cell.fertile { background:var(--teal-soft); color:var(--teal); }
+  .cal-cell.ovu::after { content:"✦"; position:absolute; bottom:2px; font-size:.55rem; color:var(--teal); }
+  .cal-cell.today { outline:2.5px solid var(--peach); outline-offset:1px; }
+  .cal-cell .logdot { position:absolute; top:4px; right:6px; width:5px; height:5px; border-radius:50%; background:var(--peach); }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; font-size:.75rem; color:var(--muted); }
+  .legend span { display:flex; align-items:center; gap:5px; }
+  .legend i { width:12px; height:12px; border-radius:4px; display:inline-block; }
+
+  /* ---- Stats ---- */
+  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .stat { background:var(--rose-faint); border-radius:16px; padding:14px; }
+  .stat .v { font-size:1.5rem; font-weight:800; color:var(--rose-deep); }
+  .stat .v small { font-size:.8rem; font-weight:600; color:var(--muted); }
+  .stat .k { font-size:.75rem; color:var(--muted); margin-top:2px; }
+  .hist-item { display:flex; justify-content:space-between; align-items:center; padding:12px 2px; border-bottom:1px solid var(--line); font-size:.9rem; }
+  .hist-item:last-child { border-bottom:none; }
+  .hist-item .len { color:var(--muted); font-size:.8rem; }
+
+  /* ---- Settings ---- */
+  .set-row { display:flex; justify-content:space-between; align-items:center; padding:14px 2px; border-bottom:1px solid var(--line); gap:12px; }
+  .set-row:last-child { border-bottom:none; }
+  .set-row .t { font-weight:600; font-size:.95rem; }
+  .set-row .d { font-size:.78rem; color:var(--muted); margin-top:3px; line-height:1.4; }
+  .toggle { position:relative; width:50px; height:30px; flex-shrink:0; }
+  .toggle input { opacity:0; width:100%; height:100%; position:absolute; cursor:pointer; z-index:2; }
+  .toggle .tr { position:absolute; inset:0; background:var(--line); border-radius:99px; transition:.2s; }
+  .toggle .tr::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:.2s; box-shadow:0 1px 4px rgba(0,0,0,.2); }
+  .toggle input:checked + .tr { background:var(--rose); }
+  .toggle input:checked + .tr::after { left:23px; }
+
+  /* ---- Bottom sheet ---- */
+  .sheet-veil { position:fixed; inset:0; background:rgba(40,20,25,.4); z-index:40; opacity:0; pointer-events:none; transition:.25s; }
+  .sheet-veil.open { opacity:1; pointer-events:auto; }
+  .sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; background:var(--card);
+    border-radius:26px 26px 0 0; padding:14px 20px calc(24px + env(safe-area-inset-bottom));
+    max-width:480px; margin:0 auto; transform:translateY(105%); transition:transform .28s cubic-bezier(.3,.9,.3,1);
+    max-height:82vh; overflow-y:auto; }
+  .sheet.open { transform:translateY(0); }
+  .sheet .grab { width:44px; height:5px; border-radius:99px; background:var(--line); margin:0 auto 14px; }
+  .sheet h2 { font-size:1.15rem; margin-bottom:2px; }
+  .sheet .sub { color:var(--muted); font-size:.82rem; margin-bottom:16px; }
+  .sheet h4 { font-size:.78rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); margin:16px 0 8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1.5px solid var(--line); background:transparent; color:var(--ink); font-family:inherit;
+    padding:9px 14px; border-radius:99px; font-size:.85rem; cursor:pointer; transition:.15s; }
+  .chip.on { background:var(--rose); border-color:var(--rose); color:#fff; font-weight:600; }
+  .chip.mood { font-size:1.25rem; padding:7px 11px; }
+  .chip.mood.on { background:var(--rose-soft); border-color:var(--rose); }
+  .note-in { width:100%; border:1.5px solid var(--line); background:var(--bg); color:var(--ink);
+    border-radius:14px; padding:12px; font-family:inherit; font-size:.92rem; min-height:70px; resize:vertical; }
+  .note-in:focus { outline:none; border-color:var(--rose); }
+
+  /* ---- Onboarding ---- */
+  .onb { text-align:center; padding:28px 6px 10px; }
+  .onb .emo { font-size:3rem; }
+  .onb h2 { margin:14px 0 8px; font-size:1.3rem; }
+  .onb p { color:var(--muted); font-size:.92rem; line-height:1.55; margin-bottom:20px; }
+  .onb label { display:block; text-align:left; font-size:.8rem; font-weight:600; color:var(--muted); margin:14px 0 6px; }
+  .onb input[type=date], .onb select { width:100%; padding:13px; border-radius:14px; border:1.5px solid var(--line);
+    background:var(--bg); color:var(--ink); font-family:inherit; font-size:1rem; }
+
+  /* ---- Tab bar ---- */
+  nav.tabs { position:fixed; bottom:0; left:0; right:0; z-index:30;
+    background:var(--card); border-top:1px solid var(--line);
+    display:flex; max-width:480px; margin:0 auto; border-radius:22px 22px 0 0;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom)); box-shadow:0 -4px 20px rgba(190,120,130,.1); }
+  nav.tabs button { flex:1; background:none; border:none; cursor:pointer; font-family:inherit;
+    display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 0; color:var(--muted); font-size:.68rem; font-weight:600; border-radius:14px; }
+  nav.tabs button.on { color:var(--rose); background:var(--rose-faint); }
+  nav.tabs svg { width:22px; height:22px; }
+
+  .toast { position:fixed; bottom:calc(100px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:var(--bg); padding:11px 20px; border-radius:99px; font-size:.85rem; font-weight:600;
+    opacity:0; transition:.3s; z-index:60; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .tiny-note { font-size:.72rem; color:var(--muted); line-height:1.5; margin-top:12px; text-align:center; }
+</style>
+
+<div id="app">
+  <header class="top">
+    <h1>Luna <span>♡</span></h1>
+    <div class="today-chip" id="todayChip"></div>
+  </header>
+  <main id="view"></main>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="home" class="on" aria-label="Home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Home</button>
+  <button data-tab="cal" aria-label="Calendar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="17" rx="3"/><path d="M3 10h18M8 2.5V6M16 2.5V6"/></svg>Calendar</button>
+  <button data-tab="stats" aria-label="Stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
+  <button data-tab="set" aria-label="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.5a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.5h4l.4-2.5a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.06-.4.1-.8.1-1.2z"/></svg>Settings</button>
+</nav>
+
+<div class="sheet-veil" id="veil"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+const KEY = "luna-data-v1";
+const SYMPTOMS = ["Cramps","Headache","Bloating","Backache","Tender breasts","Acne","Nausea","Fatigue","Cravings","Insomnia","Dizziness","Mood swings"];
+const MOODS = ["🥰","😊","😐","😢","😠","😰","😴"];
+const FLOWS = ["Spotting","Light","Medium","Heavy"];
+
+/* ---------- date utils ---------- */
+const DAY = 86400000;
+function fmt(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function parse(s){ const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
+function addDays(s,n){ const d=parse(s); d.setDate(d.getDate()+n); return fmt(d); }
+function diffDays(a,b){ return Math.round((parse(b)-parse(a))/DAY); }
+function todayStr(){ return fmt(new Date()); }
+function nice(s,withYear){ const d=parse(s); const o={month:"short",day:"numeric"}; if(withYear)o.year="numeric"; return d.toLocaleDateString(undefined,o); }
+
+/* ---------- state ---------- */
+let state = load();
+function load(){
+  try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.periodDates)) return s; }catch(e){}
+  return { periodDates:[], days:{}, settings:{ remind:false, lastNotif:null } };
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+const pset = () => new Set(state.periodDates);
+
+/* ---------- cycle math ---------- */
+function episodes(){
+  const dates=[...state.periodDates].sort();
+  const eps=[];
+  for(const d of dates){
+    const last=eps[eps.length-1];
+    if(last && diffDays(last.end,d)<=2) last.end=d;
+    else eps.push({start:d,end:d});
+  }
+  return eps;
+}
+function stats(){
+  const eps=episodes();
+  const starts=eps.map(e=>e.start);
+  const cycles=[];
+  for(let i=1;i<starts.length;i++){
+    const len=diffDays(starts[i-1],starts[i]);
+    if(len>=15 && len<=60) cycles.push(len);
+  }
+  const recent=cycles.slice(-6);
+  const avgCycle=recent.length?Math.round(recent.reduce((a,b)=>a+b)/recent.length):28;
+  const plens=eps.map(e=>diffDays(e.start,e.end)+1).filter(l=>l<=12);
+  const avgPeriod=plens.length?Math.round(plens.reduce((a,b)=>a+b)/plens.length):5;
+  let sd=0;
+  if(recent.length>1){
+    const m=recent.reduce((a,b)=>a+b)/recent.length;
+    sd=Math.sqrt(recent.reduce((a,b)=>a+(b-m)*(b-m),0)/recent.length);
+  }
+  return { eps, cycles, avgCycle, avgPeriod,
+    min:cycles.length?Math.min(...cycles):null, max:cycles.length?Math.max(...cycles):null, sd };
+}
+function prediction(){
+  const st=stats();
+  if(!st.eps.length) return null;
+  const lastStart=st.eps[st.eps.length-1].start;
+  const t=todayStr();
+  const preds=[]; const fertile=[];
+  let ns=addDays(lastStart,st.avgCycle);
+  for(let i=0;i<4;i++){
+    const s=addDays(lastStart,st.avgCycle*(i+1));
+    preds.push({start:s,end:addDays(s,st.avgPeriod-1)});
+    const ovu=addDays(s,-14);
+    fertile.push({start:addDays(ovu,-5),end:addDays(ovu,1),ovu});
+  }
+  const cycleDay=diffDays(lastStart,t)+1;
+  const daysUntil=diffDays(t,ns);
+  return { ...st, lastStart, next:ns, preds, fertile, cycleDay, daysUntil, late:daysUntil<0?-daysUntil:0 };
+}
+function dayInfo(ds){
+  const p=prediction(); const ps=pset();
+  const info={ period:ps.has(ds), predicted:false, fertile:false, ovu:false };
+  if(p && !info.period && ds>=p.lastStart){
+    for(const pr of p.preds) if(ds>=pr.start && ds<=pr.end) info.predicted=true;
+    for(const f of p.fertile){ if(ds>=f.start && ds<=f.end) info.fertile=true; if(ds===f.ovu) info.ovu=true; }
+  }
+  return info;
+}
+function phaseFor(p){
+  const t=todayStr();
+  if(pset().has(t)) return {label:"Period", cls:"phase-period"};
+  if(!p) return {label:"—", cls:"phase-calm"};
+  if(p.late>0) return {label:p.late+(p.late===1?" day":" days")+" late", cls:"phase-late"};
+  const f=p.fertile[0];
+  if(t>=f.start && t<=f.end) return {label:"Fertile window (est.)", cls:"phase-fertile"};
+  if(t<f.start) return {label:"Follicular phase", cls:"phase-calm"};
+  return {label:"Luteal phase", cls:"phase-calm"};
+}
+
+/* ---------- period actions ---------- */
+function startPeriodToday(){
+  const st=stats(); const t=todayStr();
+  for(let i=0;i<st.avgPeriod;i++){
+    const d=addDays(t,i);
+    if(!state.periodDates.includes(d)) state.periodDates.push(d);
+  }
+  save(); toast("Period logged — take care 💛"); render();
+}
+function endPeriodToday(){
+  const t=todayStr();
+  state.periodDates=state.periodDates.filter(d=>d<=t);
+  save(); toast("Noted — period ended"); render();
+}
+function togglePeriodDay(ds){
+  const i=state.periodDates.indexOf(ds);
+  if(i>=0) state.periodDates.splice(i,1);
+  else state.periodDates.push(ds);
+  save();
+}
+function inOngoingPeriod(){
+  const ps=pset(); const t=todayStr();
+  return ps.has(t)||ps.has(addDays(t,-1));
+}
+
+/* ---------- rendering ---------- */
+const view=document.getElementById("view");
+let tab="home";
+let calCursor=(()=>{ const d=new Date(); return {y:d.getFullYear(),m:d.getMonth()}; })();
+
+document.getElementById("todayChip").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"long",day:"numeric"});
+
+document.getElementById("tabs").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  tab=b.dataset.tab;
+  document.querySelectorAll("nav.tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  render();
+});
+
+function render(){
+  if(!state.periodDates.length && tab==="home"){ view.innerHTML=onboardHTML(); wireOnboard(); return; }
+  if(tab==="home") renderHome();
+  else if(tab==="cal") renderCal();
+  else if(tab==="stats") renderStats();
+  else renderSettings();
+}
+
+/* ---- onboarding ---- */
+function onboardHTML(){
+  return `<div class="card onb">
+    <div class="emo">🌸</div>
+    <h2>Welcome to Luna</h2>
+    <p>A gentle, private place to track your cycle.<br>Everything stays on <b>your</b> phone — no account, no cloud, nobody else.</p>
+    <label>When did your last period start?</label>
+    <input type="date" id="onbDate" max="${todayStr()}">
+    <label>How long does it usually last?</label>
+    <select id="onbLen">${[3,4,5,6,7,8].map(n=>`<option value="${n}" ${n===5?"selected":""}>${n} days</option>`).join("")}</select>
+    <button class="btn btn-primary" id="onbGo" style="margin-top:22px">Start tracking</button>
+  </div>`;
+}
+function wireOnboard(){
+  document.getElementById("onbGo").onclick=()=>{
+    const v=document.getElementById("onbDate").value;
+    if(!v){ toast("Pick a date first 🙂"); return; }
+    const len=Number(document.getElementById("onbLen").value);
+    for(let i=0;i<len;i++){ const d=addDays(v,i); if(d<=todayStr()||i<len) state.periodDates.push(d); }
+    save(); render();
+  };
+}
+
+/* ---- home ---- */
+function renderHome(){
+  const p=prediction(); const t=todayStr(); const ps=pset();
+  const ph=phaseFor(p);
+  const prog=Math.min(1, p.cycleDay/p.avgCycle);
+  const C=2*Math.PI*92;
+  let msg;
+  if(ps.has(t)){
+    const ep=episodes().find(e=>t>=e.start&&t<=e.end);
+    msg=`Day <b>${diffDays(ep.start,t)+1}</b> of your period`;
+  } else if(p.late>0){
+    msg=`Period was expected <b>${nice(p.next)}</b> — cycles shift sometimes, it's okay 💛`;
+  } else if(p.daysUntil===0){
+    msg=`Period expected <b>today</b>`;
+  } else {
+    msg=`Next period expected in <b>${p.daysUntil} day${p.daysUntil===1?"":"s"}</b> · around ${nice(p.next)}`;
+  }
+
+  const ongoing=inOngoingPeriod();
+  const strip=[];
+  for(let i=0;i<7;i++){
+    const ds=addDays(t,i); const inf=dayInfo(ds); const d=parse(ds);
+    let cls="dot"; if(inf.period)cls+=" p"; else if(inf.predicted)cls+=" pp"; else if(inf.fertile)cls+=" f"; if(i===0)cls+=" t";
+    strip.push(`<div class="wday"><span>${d.toLocaleDateString(undefined,{weekday:"narrow"})}</span><div class="${cls}">${d.getDate()}</div></div>`);
+  }
+
+  const todayLog=state.days[t];
+  view.innerHTML=`
+  <div class="card">
+    <div class="ring-wrap">
+      <div class="ring">
+        <svg width="210" height="210" viewBox="0 0 210 210">
+          <circle cx="105" cy="105" r="92" fill="none" stroke="var(--rose-faint)" stroke-width="14"/>
+          <circle cx="105" cy="105" r="92" fill="none" stroke="var(--rose)" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="${C}" stroke-dashoffset="${C*(1-prog)}"/>
+        </svg>
+        <div class="center">
+          <div class="day-num">Day ${p.cycleDay}</div>
+          <div class="day-label">of ~${p.avgCycle}-day cycle</div>
+        </div>
+      </div>
+      <div class="phase-pill ${ph.cls}">${ph.label}</div>
+      <div class="forecast">${msg}</div>
+    </div>
+    ${ongoing
+      ? `<button class="btn btn-soft" id="btnEnd">My period ended today</button>`
+      : `<button class="btn btn-primary" id="btnStart">My period started today</button>`}
+    <button class="btn btn-ghost" id="btnLog">${todayLog?"✓ Edit today's log":"＋ How are you feeling today?"}</button>
+  </div>
+  <div class="card">
+    <h3>Next 7 days</h3>
+    <div class="week-strip">${strip.join("")}</div>
+  </div>`;
+  const bs=document.getElementById("btnStart"); if(bs) bs.onclick=startPeriodToday;
+  const be=document.getElementById("btnEnd"); if(be) be.onclick=endPeriodToday;
+  document.getElementById("btnLog").onclick=()=>openSheet(t);
+}
+
+/* ---- calendar ---- */
+function renderCal(){
+  const {y,m}=calCursor;
+  const first=new Date(y,m,1);
+  const label=first.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  const startDow=(first.getDay()+6)%7; /* Monday first */
+  const nDays=new Date(y,m+1,0).getDate();
+  const t=todayStr();
+  let cells=["M","T","W","T","F","S","S"].map(d=>`<div class="dow">${d}</div>`).join("");
+  for(let i=0;i<startDow;i++) cells+=`<button class="cal-cell" disabled></button>`;
+  for(let d=1;d<=nDays;d++){
+    const ds=fmt(new Date(y,m,d));
+    const inf=dayInfo(ds);
+    let cls="cal-cell";
+    if(inf.period)cls+=" period"; else if(inf.predicted)cls+=" predicted"; else if(inf.fertile)cls+=" fertile";
+    if(inf.ovu)cls+=" ovu"; if(ds===t)cls+=" today";
+    const hasLog=state.days[ds]&&(state.days[ds].symptoms?.length||state.days[ds].mood||state.days[ds].note||state.days[ds].flow!=null);
+    cells+=`<button class="${cls}" data-d="${ds}">${d}${hasLog?'<span class="logdot"></span>':""}</button>`;
+  }
+  view.innerHTML=`
+  <div class="card">
+    <div class="cal-head">
+      <button class="cal-nav" id="calPrev">‹</button>
+      <div class="month">${label}</div>
+      <button class="cal-nav" id="calNext">›</button>
+    </div>
+    <div class="cal-grid">${cells}</div>
+    <div class="legend">
+      <span><i style="background:var(--rose)"></i>Period</span>
+      <span><i style="border:2px dashed var(--rose)"></i>Predicted</span>
+      <span><i style="background:var(--teal-soft)"></i>Fertile (est.)</span>
+      <span>✦ Ovulation (est.)</span>
+    </div>
+    <div class="tiny-note">Tap any day to log or edit it. Fertile & ovulation are estimates — not birth control.</div>
+  </div>`;
+  document.getElementById("calPrev").onclick=()=>{ if(--calCursor.m<0){calCursor.m=11;calCursor.y--;} renderCal(); };
+  document.getElementById("calNext").onclick=()=>{ if(++calCursor.m>11){calCursor.m=0;calCursor.y++;} renderCal(); };
+  view.querySelectorAll(".cal-cell[data-d]").forEach(b=>b.onclick=()=>openSheet(b.dataset.d));
+}
+
+/* ---- stats ---- */
+function renderStats(){
+  const p=prediction();
+  if(!p){ view.innerHTML=`<div class="card"><p style="color:var(--muted);text-align:center;padding:20px">Log your first period to see stats 🌱</p></div>`; return; }
+  let reg="Not enough data yet";
+  if(p.cycles.length>=3) reg=p.sd<=2?"Very regular ✨":p.sd<=5?"Fairly regular":"A bit irregular";
+  const hist=[...p.eps].reverse().slice(0,12).map((e,i,arr)=>{
+    const len=diffDays(e.start,e.end)+1;
+    const idx=p.eps.indexOf(e);
+    const cyc=idx>0?diffDays(p.eps[idx-1].start,e.start):null;
+    return `<div class="hist-item"><div><b>${nice(e.start,true)}</b> – ${nice(e.end)}</div>
+      <div class="len">${len} day${len===1?"":"s"}${cyc?` · ${cyc}-day cycle`:""}</div></div>`;
+  }).join("");
+  view.innerHTML=`
+  <div class="card">
+    <h3>Your cycle</h3>
+    <div class="stat-grid">
+      <div class="stat"><div class="v">${p.avgCycle}<small> days</small></div><div class="k">Average cycle</div></div>
+      <div class="stat"><div class="v">${p.avgPeriod}<small> days</small></div><div class="k">Average period</div></div>
+      <div class="stat"><div class="v">${p.min!=null?p.min+"–"+p.max:"—"}<small>${p.min!=null?" days":""}</small></div><div class="k">Shortest–longest</div></div>
+      <div class="stat"><div class="v" style="font-size:1.05rem;line-height:30px">${reg}</div><div class="k">Regularity</div></div>
+    </div>
+    <div class="tiny-note">${p.cycles.length} completed cycle${p.cycles.length===1?"":"s"} tracked · predictions get smarter as you log more</div>
+  </div>
+  <div class="card">
+    <h3>Period history</h3>
+    ${hist||'<p style="color:var(--muted);font-size:.85rem">Nothing here yet.</p>'}
+  </div>`;
+}
+
+/* ---- settings ---- */
+function renderSettings(){
+  view.innerHTML=`
+  <div class="card">
+    <h3>Reminders</h3>
+    <div class="set-row">
+      <div><div class="t">Upcoming period heads-up</div>
+      <div class="d">Get a gentle notification when your period is 2 days away. Shown when you open the app (add to Home Screen on iPhone for notifications to work).</div></div>
+      <label class="toggle"><input type="checkbox" id="setRemind" ${state.settings.remind?"checked":""}><span class="tr"></span></label>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Your data</h3>
+    <div class="set-row"><div><div class="t">Export backup</div><div class="d">Download everything as a file — keep it safe or move to a new phone.</div></div>
+      <button class="chip" id="setExport">Export</button></div>
+    <div class="set-row"><div><div class="t">Import backup</div><div class="d">Restore from a previously exported file.</div></div>
+      <button class="chip" id="setImport">Import</button></div>
+    <div class="set-row"><div><div class="t" style="color:var(--rose-deep)">Erase everything</div><div class="d">Permanently delete all data from this phone.</div></div>
+      <button class="chip" id="setErase" style="color:var(--rose-deep);border-color:var(--rose)">Erase</button></div>
+    <input type="file" id="setFile" accept=".json" style="display:none">
+  </div>
+  <div class="card">
+    <h3>Privacy</h3>
+    <p style="font-size:.85rem;color:var(--muted);line-height:1.6">Luna keeps everything in your phone's browser storage. Nothing is ever uploaded anywhere — there's no account, no server, no tracking. 🌷<br><br>Predictions are estimates based on your own history and are <b>not</b> medical advice or contraception.</p>
+  </div>`;
+  document.getElementById("setRemind").onchange=async e=>{
+    if(e.target.checked){
+      if("Notification" in window){
+        const perm=await Notification.requestPermission();
+        if(perm!=="granted"){ e.target.checked=false; toast("Notifications not allowed by browser"); return; }
+      }
+      state.settings.remind=true; toast("Reminders on 🔔");
+    } else { state.settings.remind=false; toast("Reminders off"); }
+    save();
+  };
+  document.getElementById("setExport").onclick=()=>{
+    const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="luna-backup-"+todayStr()+".json";
+    a.click(); URL.revokeObjectURL(a.href);
+    toast("Backup downloaded 📦");
+  };
+  const fileIn=document.getElementById("setFile");
+  document.getElementById("setImport").onclick=()=>fileIn.click();
+  fileIn.onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{
+      try{
+        const s=JSON.parse(r.result);
+        if(!Array.isArray(s.periodDates)) throw 0;
+        state=s; if(!state.days)state.days={}; if(!state.settings)state.settings={remind:false,lastNotif:null};
+        save(); toast("Backup restored ✨"); render();
+      }catch(err){ toast("That file doesn't look right"); }
+    };
+    r.readAsText(f);
+  };
+  document.getElementById("setErase").onclick=()=>{
+    if(confirm("Delete ALL your data from this phone? This cannot be undone.")){
+      localStorage.removeItem(KEY); state=load(); tab="home";
+      document.querySelectorAll("nav.tabs button").forEach((x,i)=>x.classList.toggle("on",i===0));
+      render(); toast("All data erased");
+    }
+  };
+}
+
+/* ---------- day sheet ---------- */
+const sheet=document.getElementById("sheet"), veil=document.getElementById("veil");
+let sheetDate=null;
+function openSheet(ds){
+  sheetDate=ds;
+  const log=state.days[ds]||{};
+  const isP=pset().has(ds);
+  const d=parse(ds);
+  sheet.innerHTML=`
+    <div class="grab"></div>
+    <h2>${d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</h2>
+    <div class="sub">${ds===todayStr()?"Today":nice(ds,true)}</div>
+    <h4>Period</h4>
+    <div class="chips"><button class="chip ${isP?"on":""}" id="shPeriod">🩸 Period day</button></div>
+    <h4>Flow</h4>
+    <div class="chips" id="shFlow">${FLOWS.map((f,i)=>`<button class="chip ${log.flow===i?"on":""}" data-f="${i}">${f}</button>`).join("")}</div>
+    <h4>Symptoms</h4>
+    <div class="chips" id="shSym">${SYMPTOMS.map(s=>`<button class="chip ${(log.symptoms||[]).includes(s)?"on":""}" data-s="${s}">${s}</button>`).join("")}</div>
+    <h4>Mood</h4>
+    <div class="chips" id="shMood">${MOODS.map(m=>`<button class="chip mood ${log.mood===m?"on":""}" data-m="${m}">${m}</button>`).join("")}</div>
+    <h4>Note</h4>
+    <textarea class="note-in" id="shNote" placeholder="Anything else…">${log.note||""}</textarea>
+    <button class="btn btn-primary" id="shDone" style="margin-top:18px">Done</button>`;
+  sheet.classList.add("open"); veil.classList.add("open");
+
+  const getLog=()=>{ if(!state.days[sheetDate]) state.days[sheetDate]={}; return state.days[sheetDate]; };
+  document.getElementById("shPeriod").onclick=e=>{
+    togglePeriodDay(sheetDate);
+    e.target.classList.toggle("on");
+  };
+  document.getElementById("shFlow").onclick=e=>{
+    const b=e.target.closest(".chip"); if(!b) return;
+    const l=getLog(); const v=Number(b.dataset.f);
+    l.flow=(l.flow===v)?null:v;
+    [...e.currentTarget.children].forEach(c=>c.classList.toggle("on",Number(c.dataset.f)===l.flow));
+    save();
+  };
+  document.getElementById("shSym").onclick=e=>{
+    const b=e.target.closest(".chip"); if(!b) return;
+    const l=getLog(); l.symptoms=l.symptoms||[];
+    const s=b.dataset.s; const i=l.symptoms.indexOf(s);
+    if(i>=0)l.symptoms.splice(i,1); else l.symptoms.push(s);
+    b.classList.toggle("on"); save();
+  };
+  document.getElementById("shMood").onclick=e=>{
+    const b=e.target.closest(".chip"); if(!b) return;
+    const l=getLog(); l.mood=(l.mood===b.dataset.m)?null:b.dataset.m;
+    [...e.currentTarget.children].forEach(c=>c.classList.toggle("on",c.dataset.m===l.mood));
+    save();
+  };
+  document.getElementById("shNote").oninput=e=>{ getLog().note=e.target.value; save(); };
+  document.getElementById("shDone").onclick=closeSheet;
+}
+function closeSheet(){
+  sheet.classList.remove("open"); veil.classList.remove("open");
+  render();
+}
+veil.onclick=closeSheet;
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg){
+  const el=document.getElementById("toast");
+  el.textContent=msg; el.classList.add("show");
+  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("show"),2200);
+}
+
+/* ---------- reminder check ---------- */
+function checkReminder(){
+  if(!state.settings.remind || !("Notification" in window) || Notification.permission!=="granted") return;
+  const p=prediction(); if(!p) return;
+  const t=todayStr();
+  if(state.settings.lastNotif===t) return;
+  let body=null;
+  if(p.daysUntil>0 && p.daysUntil<=2) body=`Your period is expected in ${p.daysUntil} day${p.daysUntil===1?"":"s"} (${nice(p.next)}). 💛`;
+  else if(p.daysUntil===0) body="Your period is expected today. Be kind to yourself 💛";
+  if(body){
+    try{ new Notification("Luna 🌸",{ body, icon:"icon-180.png" }); }catch(e){}
+    state.settings.lastNotif=t; save();
+  }
+}
+
+/* ---------- boot ---------- */
+render();
+checkReminder();
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+})();
+</script>
+<!--APP-END-->
+</body>
+</html>
